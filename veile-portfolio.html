@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VEILE — AI Cinematic Studio</title>
+<style>
+  :root{
+    --black: #0a0908;
+    --stage: #12100d;
+    --panel: #171410;
+    --line: #2b251c;
+    --gold: #c9a24b;
+    --gold-bright: #e8c876;
+    --gold-dim: #6e5a2e;
+    --crimson: #7a1f2b;
+    --ink: #f0ece3;
+    --muted: #9a9184;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--black);
+    color:var(--ink);
+    font-family:"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    overflow-x:hidden;
+  }
+  .sans{font-family:"Hiragino Sans", "Yu Gothic", sans-serif;}
+  .serifDisplay{
+    font-family: Didot, "Bodoni MT", "Hiragino Mincho ProN", serif;
+    letter-spacing:.06em;
+  }
+
+  /* ============ CURTAIN OPENING ============ */
+  #curtain{
+    position:fixed;
+    inset:0;
+    z-index:1000;
+    pointer-events:none;
+  }
+  .drape{
+    position:absolute;
+    top:0; bottom:0;
+    width:51%;
+    background:
+      repeating-linear-gradient(90deg,
+        #5d1620 0 26px,
+        #7a1f2b 26px 52px,
+        #4a1119 52px 78px);
+    box-shadow: inset 0 -80px 120px rgba(0,0,0,.7);
+    transition: transform 2.2s cubic-bezier(.7,0,.3,1);
+  }
+  .drape.left{left:0;}
+  .drape.right{right:0;}
+  #curtain.open .drape.left{transform:translateX(-101%);}
+  #curtain.open .drape.right{transform:translateX(101%);}
+  .valance{
+    position:absolute;
+    top:0; left:0; right:0;
+    height:70px;
+    background:
+      radial-gradient(ellipse 60px 70px at 30px 0, transparent 58px, #5d1620 60px),
+      #7a1f2b;
+    background-size:120px 70px;
+    background-repeat:repeat-x;
+    border-bottom:4px solid var(--gold);
+    transition: transform 1.6s cubic-bezier(.7,0,.3,1) .8s;
+    z-index:2;
+  }
+  #curtain.open .valance{transform:translateY(-110%);}
+  #curtainTitle{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    z-index:3;
+    transition:opacity .9s ease;
+  }
+  #curtain.open #curtainTitle{opacity:0;}
+  #curtainTitle .mark{
+    font-size:13px;
+    letter-spacing:.5em;
+    color:var(--gold);
+    text-indent:.5em;
+  }
+  #curtainTitle h1{
+    font-size:clamp(48px, 9vw, 110px);
+    color:var(--ink);
+    font-weight:400;
+    letter-spacing:.18em;
+    text-indent:.18em;
+  }
+  #curtainTitle .sub{
+    font-size:12px;
+    letter-spacing:.35em;
+    color:var(--muted);
+    text-indent:.35em;
+  }
+
+  /* spotlight sweep on hero */
+  .spot{
+    position:absolute;
+    inset:0;
+    background:radial-gradient(ellipse 480px 620px at 50% 30%, rgba(232,200,118,0.10), transparent 65%);
+    pointer-events:none;
+  }
+
+  /* ============ NAV ============ */
+  nav{
+    position:fixed;
+    top:0; left:0; right:0;
+    z-index:900;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:20px 34px;
+    background:linear-gradient(to bottom, rgba(10,9,8,.94), transparent);
+  }
+  .navBrand{
+    font-size:18px;
+    letter-spacing:.3em;
+    color:var(--gold);
+  }
+  .navLinks{display:flex; gap:26px;}
+  .navLinks a{
+    color:var(--muted);
+    text-decoration:none;
+    font-size:12px;
+    letter-spacing:.18em;
+    transition:color .2s;
+  }
+  .navLinks a:hover{color:var(--gold-bright);}
+  @media(max-width:760px){.navLinks{display:none;}}
+
+  /* ============ SECTIONS ============ */
+  section{
+    padding:130px 8vw 100px;
+    position:relative;
+  }
+  .actLabel{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    margin-bottom:18px;
+  }
+  .actLabel .rule{width:46px; height:1px; background:var(--gold-dim);}
+  .actLabel span{
+    font-size:12px;
+    letter-spacing:.4em;
+    color:var(--gold);
+  }
+  h2.title{
+    font-size:clamp(30px, 4.6vw, 54px);
+    font-weight:400;
+    letter-spacing:.08em;
+    margin-bottom:56px;
+  }
+
+  /* ============ HERO ============ */
+  #stage{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    background:
+      radial-gradient(ellipse 900px 500px at 50% 110%, rgba(122,31,43,0.16), transparent),
+      var(--black);
+  }
+  #stage .mark{
+    font-size:12px;
+    letter-spacing:.5em;
+    color:var(--gold);
+    text-indent:.5em;
+    margin-bottom:22px;
+  }
+  #stage h1{
+    font-size:clamp(46px, 8vw, 104px);
+    font-weight:400;
+    letter-spacing:.16em;
+    text-indent:.16em;
+    margin-bottom:24px;
+  }
+  #stage .tagline{
+    font-size:clamp(15px, 2vw, 19px);
+    color:var(--muted);
+    letter-spacing:.14em;
+    line-height:2.1;
+    margin-bottom:46px;
+  }
+  #stage .tagline em{
+    font-style:normal;
+    color:var(--gold-bright);
+  }
+  .goldBtn{
+    display:inline-block;
+    padding:16px 44px;
+    border:1px solid var(--gold);
+    color:var(--gold-bright);
+    text-decoration:none;
+    font-size:13px;
+    letter-spacing:.3em;
+    text-indent:.3em;
+    transition:background .25s, color .25s;
+  }
+  .goldBtn:hover{background:var(--gold); color:var(--black);}
+  .scrollHint{
+    position:absolute;
+    bottom:34px;
+    font-size:10px;
+    letter-spacing:.3em;
+    color:var(--muted);
+    animation:bob 2.4s infinite;
+  }
+  @keyframes bob{
+    0%,100%{transform:translateY(0); opacity:.6;}
+    50%{transform:translateY(8px); opacity:1;}
+  }
+
+  /* ============ WORKS (Programme) ============ */
+  #works{background:var(--stage);}
+  .programme{
+    display:flex;
+    flex-direction:column;
+  }
+  .piece{
+    display:grid;
+    grid-template-columns: 90px 1fr 360px;
+    gap:36px;
+    align-items:center;
+    padding:44px 0;
+    border-top:1px solid var(--line);
+    transition:background .3s;
+  }
+  .piece:last-child{border-bottom:1px solid var(--line);}
+  .piece:hover{background:rgba(201,162,75,0.03);}
+  @media(max-width:960px){
+    .piece{grid-template-columns:1fr; gap:18px;}
+  }
+  .piece .no{
+    font-size:15px;
+    color:var(--gold-dim);
+    letter-spacing:.2em;
+  }
+  .piece h3{
+    font-size:clamp(20px, 2.6vw, 30px);
+    font-weight:400;
+    letter-spacing:.1em;
+    margin-bottom:10px;
+  }
+  .piece h3 .genre{
+    display:inline-block;
+    font-size:11px;
+    letter-spacing:.2em;
+    color:var(--gold);
+    border:1px solid var(--gold-dim);
+    padding:3px 10px;
+    margin-left:14px;
+    vertical-align:middle;
+  }
+  .piece p{
+    font-size:13.5px;
+    color:var(--muted);
+    line-height:1.9;
+    max-width:520px;
+  }
+  .pieceThumb{
+    aspect-ratio:16/9;
+    position:relative;
+    border:1px solid var(--line);
+    overflow:hidden;
+    background:linear-gradient(140deg, #1e1a14, #0e0c09);
+  }
+  .pieceThumb .shimmer{
+    position:absolute; inset:0;
+    background:linear-gradient(110deg, transparent 30%, rgba(232,200,118,0.06) 50%, transparent 70%);
+    transform:translateX(-100%);
+    transition:transform 1s ease;
+  }
+  .piece:hover .pieceThumb .shimmer{transform:translateX(100%);}
+  .pieceThumb .dummyTag{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:11px;
+    letter-spacing:.25em;
+    color:var(--gold-dim);
+  }
+  .pieceThumb.featured{
+    background:
+      radial-gradient(ellipse 200px 130px at 50% 45%, rgba(201,162,75,0.22), transparent 70%),
+      linear-gradient(140deg, #241a10, #0e0c09);
+  }
+  .pieceThumb.featured .mask{
+    position:absolute;
+    left:50%; top:42%;
+    transform:translate(-50%,-50%);
+    width:86px; height:52px;
+  }
+
+  /* ============ BACKSTAGE ============ */
+  #backstage{background:var(--black);}
+  .skills{
+    display:grid;
+    grid-template-columns:repeat(5, 1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+  }
+  @media(max-width:1100px){.skills{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:620px){.skills{grid-template-columns:1fr;}}
+  .skill{
+    background:var(--panel);
+    padding:38px 26px 44px;
+    position:relative;
+    transition:background .3s;
+  }
+  .skill:hover{background:#1d1913;}
+  .skill .step{
+    font-size:11px;
+    letter-spacing:.25em;
+    color:var(--gold-dim);
+    margin-bottom:20px;
+  }
+  .skill h3{
+    font-size:17px;
+    font-weight:600;
+    letter-spacing:.06em;
+    margin-bottom:14px;
+    color:var(--gold-bright);
+  }
+  .skill p{
+    font-size:12.5px;
+    color:var(--muted);
+    line-height:1.9;
+  }
+  .backstageNote{
+    margin-top:30px;
+    font-size:13px;
+    color:var(--muted);
+    letter-spacing:.06em;
+    line-height:2;
+  }
+
+  /* ============ ABOUT ============ */
+  #about{background:var(--stage);}
+  .aboutGrid{
+    display:grid;
+    grid-template-columns:260px 1fr;
+    gap:60px;
+  }
+  @media(max-width:800px){.aboutGrid{grid-template-columns:1fr;}}
+  .portrait{
+    aspect-ratio:3/4;
+    border:1px solid var(--line);
+    background:
+      radial-gradient(ellipse 130px 170px at 50% 40%, rgba(201,162,75,0.1), transparent),
+      var(--panel);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:11px;
+    letter-spacing:.25em;
+    color:var(--gold-dim);
+  }
+  .aboutText p{
+    font-size:14.5px;
+    line-height:2.2;
+    color:var(--muted);
+    margin-bottom:28px;
+    max-width:600px;
+  }
+  .aboutText p b{color:var(--ink); font-weight:600;}
+  .toolRow{display:flex; flex-wrap:wrap; gap:10px;}
+  .toolRow span{
+    font-size:11.5px;
+    letter-spacing:.08em;
+    border:1px solid var(--line);
+    color:var(--muted);
+    padding:7px 14px;
+  }
+
+  /* ============ CONTACT ============ */
+  #contact{
+    background:
+      radial-gradient(ellipse 700px 400px at 50% 0%, rgba(122,31,43,0.12), transparent),
+      var(--black);
+  }
+  .contactWrap{
+    max-width:640px;
+    margin:0 auto;
+  }
+  .contactWrap .lead{
+    text-align:center;
+    font-size:14px;
+    color:var(--muted);
+    letter-spacing:.08em;
+    line-height:2.1;
+    margin-bottom:50px;
+  }
+  .field{margin-bottom:26px;}
+  .field label{
+    display:block;
+    font-size:11px;
+    letter-spacing:.25em;
+    color:var(--gold);
+    margin-bottom:10px;
+  }
+  .field input, .field textarea{
+    width:100%;
+    background:transparent;
+    border:none;
+    border-bottom:1px solid var(--line);
+    color:var(--ink);
+    font-size:15px;
+    padding:10px 2px;
+    font-family:inherit;
+    transition:border-color .2s;
+  }
+  .field input:focus, .field textarea:focus{
+    outline:none;
+    border-bottom-color:var(--gold);
+  }
+  .field textarea{min-height:120px; resize:vertical;}
+  .submitRow{text-align:center; margin-top:44px;}
+  .noteSmall{
+    text-align:center;
+    margin-top:26px;
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:.06em;
+  }
+  .noteSmall a{color:var(--gold-bright); text-decoration:none;}
+  #formMsg{
+    text-align:center;
+    margin-top:20px;
+    font-size:13px;
+    color:var(--gold-bright);
+    display:none;
+  }
+
+  footer{
+    padding:34px 8vw;
+    border-top:1px solid var(--line);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    font-size:11px;
+    letter-spacing:.15em;
+    color:var(--muted);
+  }
+  footer .brand{color:var(--gold);}
+
+  /* reveal on scroll */
+  .reveal{
+    opacity:0;
+    transform:translateY(26px);
+    transition:opacity .8s ease, transform .8s ease;
+  }
+  .reveal.shown{
+    opacity:1;
+    transform:none;
+  }
+  @media (prefers-reduced-motion: reduce){
+    .reveal{opacity:1; transform:none; transition:none;}
+    .drape, .valance, #curtainTitle{transition:none;}
+    .scrollHint{animation:none;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ CURTAIN ============ -->
+<div id="curtain">
+  <div class="valance"></div>
+  <div class="drape left"></div>
+  <div class="drape right"></div>
+  <div id="curtainTitle">
+    <div class="mark">AI CINEMATIC STUDIO</div>
+    <h1 class="serifDisplay">VEILE</h1>
+    <div class="sub">一枚めくると、別世界。</div>
+  </div>
+</div>
+
+<nav>
+  <div class="navBrand serifDisplay">VEILE</div>
+  <div class="navLinks sans">
+    <a href="#works">WORKS</a>
+    <a href="#backstage">BACKSTAGE</a>
+    <a href="#about">ABOUT</a>
+    <a href="#contact">CONTACT</a>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<section id="stage">
+  <div class="spot"></div>
+  <div class="mark">AI CINEMATIC STUDIO</div>
+  <h1 class="serifDisplay">VEILE</h1>
+  <p class="tagline">AIが生む<em>実在しない世界</em>を、確かな編集で仕上げる。<br>企業・ブランドのための、新しい映像制作。</p>
+  <a href="#works" class="goldBtn sans">作品を見る</a>
+  <div class="scrollHint sans">SCROLL</div>
+</section>
+
+<!-- ============ WORKS ============ -->
+<section id="works">
+  <div class="actLabel"><div class="rule"></div><span class="sans">ACT I — PROGRAMME</span></div>
+  <h2 class="title serifDisplay">上演作品</h2>
+
+  <div class="programme">
+
+    <div class="piece reveal">
+      <div class="no serifDisplay">No. 1</div>
+      <div>
+        <h3>仮面舞踏会 <span class="genre sans">AI FANTASY</span></h3>
+        <p>AI生成による架空の社交界シリーズ。実在しない舞踏会の一夜を、キャラクター生成から映像化・編集まで一貫制作。ブランドの世界観演出やコンセプトムービーに。</p>
+      </div>
+      <div class="pieceThumb featured">
+        <svg class="mask" viewBox="0 0 120 70" fill="none">
+          <path d="M10 30 Q30 5 60 18 Q90 5 110 30 Q95 55 60 45 Q25 55 10 30 Z" stroke="#c9a24b" stroke-width="2" fill="rgba(201,162,75,0.08)"/>
+          <ellipse cx="42" cy="30" rx="9" ry="6" fill="#0a0908" stroke="#c9a24b" stroke-width="1.5"/>
+          <ellipse cx="78" cy="30" rx="9" ry="6" fill="#0a0908" stroke="#c9a24b" stroke-width="1.5"/>
+        </svg>
+        <div class="shimmer"></div>
+      </div>
+    </div>
+
+    <div class="piece reveal">
+      <div class="no serifDisplay">No. 2</div>
+      <div>
+        <h3>ブランドPRムービー <span class="genre sans">CORPORATE</span></h3>
+        <p>商品・サービスの魅力をAI映像と実写素材のハイブリッドで表現。従来のロケ撮影では不可能だったビジュアルを、現実的な予算とスケジュールで。</p>
+      </div>
+      <div class="pieceThumb"><div class="dummyTag sans">COMING SOON</div><div class="shimmer"></div></div>
+    </div>
+
+    <div class="piece reveal">
+      <div class="no serifDisplay">No. 3</div>
+      <div>
+        <h3>ショートドラマ広告 <span class="genre sans">SHORT</span></h3>
+        <p>SNS向け縦型ショート。冒頭1秒で目を止める演出設計と、AIナレーションによる量産体制で、広告運用のPDCAを高速化します。</p>
+      </div>
+      <div class="pieceThumb"><div class="dummyTag sans">COMING SOON</div><div class="shimmer"></div></div>
+    </div>
+
+    <div class="piece reveal">
+      <div class="no serifDisplay">No. 4</div>
+      <div>
+        <h3>店舗・施設紹介 <span class="genre sans">PROMOTION</span></h3>
+        <p>店舗の空気感を伝える紹介動画。テロップ設計・BGM・ナレーションまで含めた完パケ納品で、Web・サイネージ・SNSにそのまま展開できます。</p>
+      </div>
+      <div class="pieceThumb"><div class="dummyTag sans">COMING SOON</div><div class="shimmer"></div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ BACKSTAGE ============ -->
+<section id="backstage">
+  <div class="actLabel"><div class="rule"></div><span class="sans">ACT II — BACKSTAGE</span></div>
+  <h2 class="title serifDisplay">舞台裏 — 制作工程</h2>
+
+  <div class="skills">
+    <div class="skill reveal">
+      <div class="step sans">SCENE 01</div>
+      <h3>カット編集</h3>
+      <p>素材の取捨選択とリズム設計。「間」で魅せる構成編集で、最後まで飽きさせない映像に。</p>
+    </div>
+    <div class="skill reveal">
+      <div class="step sans">SCENE 02</div>
+      <h3>テロップ・演出</h3>
+      <p>可読性とデザイン性を両立したテロップ設計。ブランドトーンに合わせた文字演出を行います。</p>
+    </div>
+    <div class="skill reveal">
+      <div class="step sans">SCENE 03</div>
+      <h3>AIナレーション生成</h3>
+      <p>ナレーター収録なしで高品質な音声を生成。多言語展開や修正時の差し替えも迅速です。</p>
+    </div>
+    <div class="skill reveal">
+      <div class="step sans">SCENE 04</div>
+      <h3>ショート動画編集</h3>
+      <p>縦型・短尺に最適化した編集。フックの設計からテンポ管理まで、SNSで伸びる形に仕上げます。</p>
+    </div>
+    <div class="skill reveal">
+      <div class="step sans">SCENE 05</div>
+      <h3>長編動画編集</h3>
+      <p>セミナー・ドキュメンタリー・長尺PRにも対応。構成台本の段階からご一緒できます。</p>
+    </div>
+  </div>
+
+  <p class="backstageNote reveal">企画からAI素材生成、編集、納品まで。窓口ひとつで完結する制作体制です。</p>
+</section>
+
+<!-- ============ ABOUT ============ -->
+<section id="about">
+  <div class="actLabel"><div class="rule"></div><span class="sans">ACT III — ABOUT</span></div>
+  <h2 class="title serifDisplay">VEILEについて</h2>
+  <div class="aboutGrid">
+    <div class="portrait sans reveal">PORTRAIT</div>
+    <div class="aboutText reveal">
+      <p><b>VEILE（ヴェール）</b>は、AI映像生成と映像編集を組み合わせた映像制作スタジオです。「一枚めくると、別世界。」をコンセプトに、これまで予算や物理的制約で実現できなかったビジュアルを、企業・店舗の皆さまに届けます。</p>
+      <p>（ここに経歴・実績・制作への想いなどのプロフィール文が入ります）</p>
+      <div class="toolRow sans">
+        <span>Premiere Pro</span>
+        <span>After Effects</span>
+        <span>AI画像生成</span>
+        <span>AI動画生成</span>
+        <span>AI音声生成</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONTACT ============ -->
+<section id="contact">
+  <div class="actLabel" style="justify-content:center;"><div class="rule"></div><span class="sans">FINALE — CONTACT</span><div class="rule"></div></div>
+  <h2 class="title serifDisplay" style="text-align:center;">ご相談・ご依頼</h2>
+
+  <div class="contactWrap">
+    <p class="lead">PR動画・広告・コンセプトムービーのご相談を承ります。<br>お見積もりは案件ごとに個別対応いたします。まずはお気軽にご連絡ください。</p>
+
+    <div class="field">
+      <label class="sans">お名前 / 会社名</label>
+      <input type="text" id="fName" placeholder="山田太郎 / 株式会社サンプル">
+    </div>
+    <div class="field">
+      <label class="sans">メールアドレス</label>
+      <input type="email" id="fEmail" placeholder="you@example.com">
+    </div>
+    <div class="field">
+      <label class="sans">ご相談内容</label>
+      <textarea id="fBody" placeholder="制作したい動画の内容、希望納期、参考イメージなどをご記入ください"></textarea>
+    </div>
+    <div class="submitRow">
+      <button class="goldBtn sans" id="btnSend" style="cursor:pointer; background:transparent;">送信する</button>
+    </div>
+    <div id="formMsg">メールアプリが開きます。内容をご確認のうえ送信してください。</div>
+    <p class="noteSmall">フォームが使えない場合は <a href="mailto:hello@example.com">hello@example.com</a> まで直接ご連絡ください。</p>
+  </div>
+</section>
+
+<footer>
+  <div class="brand serifDisplay">VEILE</div>
+  <div class="sans">© 2026 VEILE — AI CINEMATIC STUDIO</div>
+</footer>
+
+<script>
+  // curtain opening
+  window.addEventListener('load', ()=>{
+    setTimeout(()=>{
+      document.getElementById('curtain').classList.add('open');
+      setTimeout(()=>{
+        document.getElementById('curtain').style.display = 'none';
+      }, 2600);
+    }, 1400);
+  });
+
+  // reveal on scroll
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){
+        e.target.classList.add('shown');
+        io.unobserve(e.target);
+      }
+    });
+  }, {threshold: 0.15});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+  // contact form -> mailto
+  document.getElementById('btnSend').addEventListener('click', ()=>{
+    const name = document.getElementById('fName').value.trim();
+    const email = document.getElementById('fEmail').value.trim();
+    const body = document.getElementById('fBody').value.trim();
+    const subject = encodeURIComponent('【VEILE】制作のご相談 — ' + (name || '未記入'));
+    const mailBody = encodeURIComponent(
+      'お名前/会社名: ' + name + '\n' +
+      'ご連絡先: ' + email + '\n\n' +
+      'ご相談内容:\n' + body
+    );
+    document.getElementById('formMsg').style.display = 'block';
+    window.location.href = 'mailto:hello@example.com?subject=' + subject + '&body=' + mailBody;
+  });
+</script>
+
+</body>
+</html>
